@@ -206,9 +206,54 @@ for (const c of byCode.values()) {
   c.chg30 = changePct(bh, 30);
   c.basePrice = c.sellClabo?.price ?? c.furima?.price ?? c.buyPb?.price ?? 0;
 }
+// ---------- 自前配信画像のフォールバック（2026-12-08） ----------
+// リポジトリに .b64 が無い自前配信カードは、そのまま生成すると
+// <img> が配信されない /assets/card-img/... を指して画像欠けに
+// なる。data/fallback_images.json（収集時の候補と同じ優先順＝
+// 公式サイト→PRICE BASE で実在確認済みの対応表、
+// scripts/build_fallback_map.py が生成）にURLがあるカードは
+// リモート画像で代替表示し、対応表にも無いカードは画像欠けの
+// ページを公開しないため公開対象から外す。.b64 が全件そろった
+// 状態では、この分岐は一切発動しない（従来動作と同一）。
+const FALLBACK_MAP = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(
+      path.join(BASE, "data", "fallback_images.json"), "utf8"));
+  } catch { return {}; }
+})();
+const selfhostExists = (u) => {
+  const rel = u.slice(1);
+  return fs.existsSync(path.join(BASE, rel)) ||
+    fs.existsSync(path.join(BASE, rel + ".b64"));
+};
+const fallbackApplied = [];
+const imageExcluded = [];
+for (const c of byCode.values()) {
+  const u = c.image_url;
+  if (u && u.startsWith("/assets/") && !selfhostExists(u)) {
+    const fb = FALLBACK_MAP[c.code];
+    if (fb) {
+      c.image_url = fb;
+      c.imageFallback = true;
+      fallbackApplied.push(c.code);
+    } else {
+      c.imageExcluded = true;
+      imageExcluded.push(c.code);
+    }
+  }
+}
+if (fallbackApplied.length) {
+  console.log(`[画像フォールバック] 自前配信ソース欠落 ${fallbackApplied.length} 件をリモート画像で代替表示`);
+}
+if (imageExcluded.length) {
+  console.log(`[画像フォールバック] 代替画像も無い ${imageExcluded.length} 件を公開対象から除外: ${imageExcluded.join(", ")}`);
+}
+
 // マスタ自体が買取表の和集合＝価格が付く範囲に絞られているため、
-// 収録カードは全種公開する（ラブカ式のレアリティ絞り込みはしない）
-const pubs = [...byCode.values()];
+// 収録カードは全種公開する（ラブカ式のレアリティ絞り込みはしない）。
+// ただし画像の自前配信ソースも代替URLも無いカードだけは公開から
+// 外す（上のフォールバック処理参照）。
+const pubs = [...byCode.values()].filter((c) => !c.imageExcluded);
 
 // ---------- 品質ガード（PDCA 2026-12-07、全観測所共通） ----------
 // 社長指摘の欠陥の再発防止:
@@ -300,18 +345,18 @@ if (imagelessPubs.length || severeHits.length || inversionHits.length || dupHits
 // のにソース（.b64）がリポジトリに無い画像は、生成物に含まれず
 // 永遠に配信されない（ホロカ box-375298 のソース欠落で判明）。
 // 参照されているのに実在しないものをビルド時に警告する。
+// 2026-12-08: フォールバック処理（リモート代替／公開除外）を
+// 通した後の状態で判定する。代替・除外で処理済みのカードは
+// 「ソース欠落」には数えず、内訳として別行で出す。
 const missingAssets = [];
-for (const row of cards) {
-  const u = row.image_url;
-  if (u && u.startsWith("/assets/")) {
-    const rel = u.slice(1);
-    if (!fs.existsSync(path.join(BASE, rel)) &&
-        !fs.existsSync(path.join(BASE, rel + ".b64"))) {
-      missingAssets.push(`${row.code}: ${u}`);
-    }
+for (const c of byCode.values()) {
+  const u = c.image_url;
+  if (u && u.startsWith("/assets/") && !selfhostExists(u)) {
+    missingAssets.push(`${c.code}: ${u}`);
   }
 }
-console.log(`[品質ガード] 自前配信画像のソース欠落: ${missingAssets.length} 件`);
+console.log(`[品質ガード] 自前配信画像のソース欠落: ${missingAssets.length} 件` +
+  `（リモート代替 ${fallbackApplied.length} 件／公開除外 ${imageExcluded.length} 件は処理済み）`);
 if (missingAssets.length) {
   const l = `自前配信画像のソース欠落 ${missingAssets.length} 件: ` +
     missingAssets.join(", ");
@@ -384,7 +429,10 @@ function buildIndex(members) {
   });
   return series;
 }
-const indexMembers = [...byCode.values()]
+// 構成銘柄は公開カード（pubs）から選ぶ。画像欠落で公開除外した
+// カードを指数ページに載せると、存在しないカードページへの
+// リンク切れになるため（フォールバック処理参照）。
+const indexMembers = [...pubs]
   .map((c) => { const h = baseHist(c); return { card: c, hist: h,
                  basePrice: valueAt(h, firstDate) }; })
   .filter((m) => m.basePrice != null)
