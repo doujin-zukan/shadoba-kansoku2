@@ -124,3 +124,37 @@
 - 照合（GitHub APIツリー）：新リポジトリ総 blob 1,245件（daily.yml 1＋第1弾 14＋kansoku.sql 1＋card-img 1,229）。SL/LG の欠落 0件。
 - 注意（生成器の挙動をコードで確認済み）：自前配信画像の .b64 がリポジトリに無い場合、公式リモートURLへのフォールバックは無い。生成器は警告（ソース欠落）を出すだけでビルドは成功するが、該当カードの画像は配信されず 404 になる。つまり、明日の残り画像が入る前にワークフローを回すと、未投入 1,105件分のカード画像が欠けた状態で公開される。先に公開する場合は DB 側の表示制御（未投入カードの公開除外または image_url のリモート戻し）が必要。
 - 範囲外（未実施）：新リポジトリへのシークレット登録、ワークフロー実行。
+
+## 2026-12-08 生成器への画像フォールバック実装（リモート代替方式）
+
+- 方式：**公式リモートURLで代替表示**（公開除外方式ではない）。自前配信 .b64 がリポジトリに無いカードは、公式サイト画像URLを <img> に使う。.b64 も代替URLも無いカードだけは公開対象から外す安全弁も併せて実装（現行DBでは発動ゼロ）。
+- 公式URLの復元：collect.py の selfhost と同じ候補生成（公式サイト2形式→PRICE BASE）を再利用し、全候補を HEAD で実在確認。**自前配信2,334件すべて公式URLで復元成功**（official=2,334／PB=0／未解決=0）。対応表は data/fallback_images.json（240KB、{code: URL}）。生成スクリプトは scripts/build_fallback_map.py（再実行で再生成可能）。
+- 生成器の変更（scripts/generate_site.mjs）：
+  - byCode 構築直後にフォールバック判定。.b64 が無い自前配信カードは対応表のURLへ image_url を付け替え（c.imageFallback）。対応表にも無い場合は c.imageExcluded で pubs から除外し、指数の構成銘柄も pubs から選ぶよう変更（除外カードへのリンク切れ防止）。
+  - 品質ガードの「自前配信ソース欠落」はフォールバック後の状態で判定し、代替・除外の件数は内訳として別行表示（フォールバック適用分は ::warning:: を出さない）。
+  - .b64 が全件そろう状態では分岐は一切発動せず、従来動作と同一。
+- ローカル検証（いずれも合格）：
+  - 全件状態（実ワークスペース）：フォールバック0／除外0／ソース欠落0、生成6,916ページ・cards=6,845・indexMembers=100 で従来実績と完全一致。
+  - 部分状態（新リポジトリ実在1,229件を再現したコピーで1,105件を欠落させて生成）：フォールバック適用1,105件／除外0／ソース欠落警告0。生成6,916ページ・cards=6,845。内部リンク8,146件を総点検し切れ0件。自前配信参照は実在1,229件のみで欠落ファイル0。欠落カードのページと cards-data.js は公式URLを使用し、死んだローカルパスは生成物のどこにも残らない。自前配信が生きているカードのページは全件状態の生成物とバイト単位で一致。verify_mylist.mjs ALL PASS。
+- **push 状況：未完了（承認待ち）**。generate_site.mjs／data/fallback_images.json／scripts/build_fallback_map.py の3ファイルを shadoba-kansoku2 へ push 試行したが、1回目はサービス再起動で中断（未反映を確認済み）、2回目は承認カードが期限切れ（社長就寝中）で未実施。リモートは旧生成器のまま。社長が起きたら承認1回で push 可能な状態（ローカルに対象3ファイルと .push_paths.bin が揃っている）。
+
+## 2026-12-09 生成器フォールバック push リトライ（ネットワーク障害で未実施）
+
+- 08:18 JST 時点で VM から github.com／api.github.com への HTTPS がいずれもタイムアウト（curl 000、20秒で応答なし）。外部HTTPS不通のため push は実行できず、リモートは旧生成器のまま未反映。
+- ローカル対象3ファイルは準備状態と一致を確認：generate_site.mjs 89,738 bytes（md5 57eead2f…）／fallback_images.json 240,528 bytes（md5 c40c935c…）／build_fallback_map.py 3,392 bytes（md5 9faf4943…）／.push_paths.bin あり。
+- 未確認事項：本日05:30 JST の定期ワークフロー実行結果、本番サイトの表示状態（いずれもネットワーク復旧後に確認が必要）。
+- 次のアクション：疎通回復後に push → リモート照合 → 必要ならワークフロー手動実行 → 本番確認。
+
+## 2026-12-09 生成器フォールバック push 完了（08:28 社長許可の即時実行）
+- 08:28 JST 時点で github.com への HTTPS 疎通が回復（200、約1秒）。08:18 時点の外部HTTPS全断は解消。
+- push 実行（GitHubコネクタ push-files、承認カードは承認済み）：doujin-zukan/shadoba-kansoku2 main へ commit 281f12dcb8f4d00029f08eacffd8392ffbea80a8「生成器: 画像フォールバック（公式URL代替）＋対応表」。
+- リモート照合（raw.githubusercontent.com、commit 281f12dc 時点）：generate_site.mjs 89,738 bytes（md5 57eead2f…）／fallback_images.json 240,528 bytes（md5 c40c935c…）／build_fallback_map.py 3,392 bytes（md5 9faf4943…）— ローカルと完全一致。
+- 同期記録 ~/workspace/shadoba-kansoku.muse-github-snapshot-sync.json へ shadoba-kansoku2 分のエントリを追加（commit 281f12dc）。
+- 本番 https://shadoba.kurousagi-investor.com/ は push 前時点で Xserver デフォルト初期ページのまま（HTTP 200、2,744 bytes）。
+- 次：ワークフロー daily-update の手動実行と完了監視をブラウザ経由で実施中（05:30 JST 定期実行の結論確認＋シークレット有無確認を含む）。完了後に本番確認と STATUS 追記を行う。
+
+## プレースホルダ画像ガードの横展開（2026-12-09、アイカツ観測所PDCAから）
+- アイカツで PRICE BASE のプレースホルダ画像（coming-soon.jpg、HTTP 200 で返る）が「画像あり」と誤判定されランキングに表示された欠陥を受けて横展開点検。
+- 本サイトのデータ（リポジトリ kansoku.sql のコード検索／ローカルDB 6,845種）を走査し、プレースホルダURLは **0件**。
+- 予防措置：生成器にプレースホルダURLの正規化（NULL化して hasImage から除外）を追加。収集器 parse_pricebase にもプレースホルダ除外（is_placeholder_image）を追加（PBパースがアイカツと同型で、混入経路が実在するため）。
+- 方針（社長決定 2026-12-09）：画像なしへの主対応は除外ではなく実画像の用意。生成器の除外は最後の安全弁。

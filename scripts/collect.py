@@ -176,6 +176,21 @@ def pb_full_image_url(url):
     return re.sub(r"-\d+x\d+(?=\.[a-z]+$)", "", url)
 
 
+# プレースホルダ画像の判定（PDCA 2026-12-09、アイカツ観測所から
+# の横展開）。PRICE BASE は画像未掲載カードに coming-soon.jpg を
+# 差し込む。このURLは HTTP 200 で返るため、保存すると「画像あり」
+# と誤判定されプレースホルダのまま表示される。収集時点で弾く。
+PLACEHOLDER_IMAGE_MARKERS = ("coming-soon", "coming_soon", "noimage",
+                             "no-image", "no_image", "placeholder")
+
+
+def is_placeholder_image(url):
+    if not url:
+        return False
+    u = url.lower()
+    return any(m in u for m in PLACEHOLDER_IMAGE_MARKERS)
+
+
 def code_from_img(url):
     """PB の画像ファイル名から型番を取り出す。
 
@@ -253,6 +268,8 @@ def parse_pricebase(page_html):
             img_m = re.search(r'<img[^>]*src="([^"]+)"', li)
             img_url = pb_full_image_url(
                 html_mod.unescape(img_m.group(1))) if img_m else None
+            if is_placeholder_image(img_url):
+                img_url = None
             code = rarity = None
             if meta_m:
                 meta = html_mod.unescape(
