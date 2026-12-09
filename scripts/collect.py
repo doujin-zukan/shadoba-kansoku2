@@ -1032,9 +1032,9 @@ def _url_status(url):
     return int(out) if out.isdigit() and out != "000" else None
 
 
-# selfhost のチェック済みコード一覧（ローカル状態。再実行時に
-# 生存確認済みカードの HEAD チェックを省略して前進だけを残す。
-# リポジトリには入れない＝Actions では毎日フルスイープに戻る）
+# selfhost のチェック済みコード一覧。リポジトリ管理下に置き、
+# Actions でも前回までのチェック結果を引き継ぐ（未チェック分だけ処理）。
+# ローカルで分割実行した結果もこのファイルへ追記される。
 CHECKED_PATH = os.path.join(BASE, "data", "selfhost_checked.txt")
 
 
