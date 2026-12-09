@@ -48,6 +48,14 @@ extend_bg（近白の縁埋め）は使わない。
      背景色で埋めて地を連続させる。v7 は全面グラデーションのため不使用。
   3. 角丸マスクは OS 側が付けるので、画像は正方形いっぱいに描く。
 
+v8（2026-12-09）: 社長が v7 を「気に食わない」とし、ドライツェーン
+での作り直しを指示。ドライツェーン候補（夜景A／正面B／顔寄せC＋
+表情変更2案）は全て却下され、最終的に「マナリアフレンズのグレア」
+へ戻すことになった。アニメ版グレア候補3案（顔アップ／翼あり夕景／
+表情色っぽめ）から翼あり夕景のB案が選ばれ、さらに「もっと顔アップ」
+の指示でクロップ2段階（寄り1=1280px／寄り2=1050px）を提示し、
+寄り1が採用された。絵柄はカード絵でなくアニメ版準拠。
+
 出力: assets/icon/ に base64 形式 (*.b64) で置く。
 生成画像の原本も icon-ai/grea-icon-source-v7.webp.b64 として
 .b64 形式で保管し、このスクリプト単体で再現できるようにする。
@@ -65,15 +73,16 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(BASE, "assets", "icon")
 SRC_DIR = os.path.join(BASE, "icon-ai")
 SRC_WEBP = os.path.join(
-    SRC_DIR, "media-generation-shadoba-grea-icon-v7-0-composite.webp")
-SRC_B64 = os.path.join(SRC_DIR, "grea-icon-source-v7.webp.b64")
+    SRC_DIR, "grea-anime-v1",
+    "media-generation-grea-anime-b-0-f9c1e61f-1d7b-4966-ab9a-105af4d15e61.webp")
+SRC_B64 = os.path.join(SRC_DIR, "grea-anime-icon-source-v8.webp.b64")
 
 # クロップ範囲（素材 1600x1600 座標、v7 の目視実測）。
 # v7 はやや引きのバストアップで、翼が左右端いっぱいに広がる。
 # 通常版は角の先端から胸の途中までを取り、顔が大きく入る
 # 構図にする。顔（肌）はおよそ x 565-1060 / y 665-1105、
 # 角は x 330-1230 / y 30-640、髪は x 390-1250 / y 250-1130。
-CROP_NORMAL = (150, 20, 1450, 1320)     # 1300x1300 顔＋角＋翼
+CROP_NORMAL = (150, 160, 1430, 1440)    # 1280x1280 寄り1（社長決定 2026-12-09）
 CROP_MASKABLE = (0, 0, 1600, 1600)      # 全面。顔が中央80%に収まる
 
 L = 1024  # 論理サイズ
