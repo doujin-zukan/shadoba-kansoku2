@@ -6912,6 +6912,7 @@ INSERT INTO "furima_stats" VALUES('CP02-SP11','2026-12-08',NULL,NULL,0);
 INSERT INTO "furima_stats" VALUES('BP22-SP01','2026-12-08',24444,24444,1);
 INSERT INTO "furima_stats" VALUES('BP18-SP04','2026-12-08',7500,1499,6);
 INSERT INTO "furima_stats" VALUES('BP18-SP05','2026-12-09',31000,31000,1);
+INSERT INTO "furima_stats" VALUES('BP18-SP05','2026-12-10',30000,30000,1);
 CREATE TABLE prices (
   code TEXT NOT NULL,
   source TEXT NOT NULL,
@@ -11642,6 +11643,7 @@ INSERT INTO "prices" VALUES('BP21-SP01','furima','2026-12-08',38888,3);
 INSERT INTO "prices" VALUES('BP22-SP01','furima','2026-12-08',24444,1);
 INSERT INTO "prices" VALUES('BP18-SP04','furima','2026-12-08',1499,6);
 INSERT INTO "prices" VALUES('BP18-SP05','furima','2026-12-09',31000,1);
+INSERT INTO "prices" VALUES('BP18-SP05','furima','2026-12-10',30000,1);
 CREATE TABLE runs (
   date TEXT NOT NULL,
   source TEXT NOT NULL,
@@ -11660,6 +11662,6 @@ INSERT INTO "runs" VALUES('2026-12-09','furima',41,1,'cards_with_price=9 errors=
 INSERT INTO "runs" VALUES('2026-12-09','images',0,0,'thumbnail->original upgraded');
 INSERT INTO "runs" VALUES('2026-12-10','pricebase',528,0,'rows=836');
 INSERT INTO "runs" VALUES('2026-12-10','clabo',6660,0,'');
-INSERT INTO "runs" VALUES('2026-12-10','furima',41,0,'cards_with_price=9 errors=0 interval=6.0s');
+INSERT INTO "runs" VALUES('2026-12-10','furima',41,1,'cards_with_price=9 errors=0 interval=6.0s');
 INSERT INTO "runs" VALUES('2026-12-10','images',0,0,'thumbnail->original upgraded');
 COMMIT;
