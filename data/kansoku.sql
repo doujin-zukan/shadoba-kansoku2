@@ -11652,6 +11652,7 @@ INSERT INTO "prices" VALUES('BP11-SP02','furima','2026-12-10',160000,1);
 INSERT INTO "prices" VALUES('BP18-SP02','furima','2026-12-10',160000,1);
 INSERT INTO "prices" VALUES('BP11-SP02','furima','2026-12-11',153000,1);
 INSERT INTO "prices" VALUES('BP18-SP02','furima','2026-12-11',153000,1);
+INSERT INTO "prices" VALUES('ECP01-053','clabo','2026-12-11',80,40);
 CREATE TABLE runs (
   date TEXT NOT NULL,
   source TEXT NOT NULL,
@@ -11673,7 +11674,7 @@ INSERT INTO "runs" VALUES('2026-12-10','clabo',6660,0,'');
 INSERT INTO "runs" VALUES('2026-12-10','furima',41,2,'cards_with_price=11 errors=0 interval=6.0s');
 INSERT INTO "runs" VALUES('2026-12-10','images',0,0,'thumbnail->original upgraded');
 INSERT INTO "runs" VALUES('2026-12-11','pricebase',528,0,'rows=836');
-INSERT INTO "runs" VALUES('2026-12-11','clabo',6660,0,'');
+INSERT INTO "runs" VALUES('2026-12-11','clabo',6660,1,'');
 INSERT INTO "runs" VALUES('2026-12-11','furima',41,2,'cards_with_price=11 errors=0 interval=6.0s');
 INSERT INTO "runs" VALUES('2026-12-11','images',0,0,'thumbnail->original upgraded');
 COMMIT;
