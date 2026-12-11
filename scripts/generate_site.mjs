@@ -319,6 +319,54 @@ function marketCommentary(c) {
   return `<h2>市況解説</h2>\n<p>${sents.slice(0, 4).join("")}</p>\n`;
 }
 
+// 価格判定（2026-12-12 社長指示）: 店頭・フリマで見かけた価格を
+// 入力すると、記録と比べて割高・割安を判定する。クライアント側JS
+// （app.js）完結で、比較に使う実データだけを生成時に data 属性へ
+// 埋め込む。データが無い項目は属性ごと出さず、比較できる記録が
+// 一つも無いカードでは判定欄自体を出さない。
+// 過去30日平均は販売価格の日数加重平均（記録の無い日は前回記録と
+// 同価格、価格なし期間は除く）。価格記録が1時点しか無い間は販売
+// 価格との重複になるため、2時点以上の記録がある場合のみ出す。
+function priceCheckHtml(c) {
+  const sell = c.sellClabo?.price ?? null;
+  const buy = c.buyPb?.price ?? null;
+  const furima = c.fstat && c.fstat.count > 0 ? c.fstat.median : null;
+  if (sell == null && buy == null && furima == null) return "";
+  const attrs = [];
+  if (sell != null) {
+    attrs.push(`data-sell="${sell}" data-sell-date="${c.sellClabo.date}"` +
+      ` data-sell-stock="${c.claboNow?.price != null ? 1 : 0}"`);
+    const priced = c.hist.clabo.filter((h) => h.price != null);
+    const min = Math.min(...priced.map((h) => h.price));
+    if (min < sell) attrs.push(`data-sell-min="${min}"`);
+    if (priced.length >= 2) {
+      let sum = 0, days = 0;
+      for (let i = 29; i >= 0; i--) {
+        const v = valueAt(c.hist.clabo, addDays(today, -i));
+        if (v != null) { sum += v; days++; }
+      }
+      if (days >= 2) {
+        attrs.push(`data-avg30="${Math.round(sum / days)}"` +
+          ` data-avg30-days="${days}"`);
+      }
+    }
+  }
+  if (buy != null) {
+    attrs.push(`data-buy="${buy}" data-buy-date="${c.buyPb.date}"`);
+  }
+  if (furima != null) {
+    attrs.push(`data-furima="${furima}" data-furima-count="${c.fstat.count}"` +
+      ` data-furima-date="${c.fstat.date}"`);
+  }
+  return `<h2>この価格は割高？割安？</h2>
+<div class="panel price-check" data-price-check ${attrs.join(" ")}>
+<p class="muted small" style="margin-top:0">店頭やフリマで見かけた価格を入力すると、当サイトの記録と比べて割高・割安を判定します。</p>
+<div class="price-check-form"><label>見かけた価格 <input type="number" inputmode="numeric" min="1" step="1" placeholder="例：1000" data-price-check-input aria-label="見かけた価格（円）"> 円</label><button class="btn" type="button" data-price-check-btn>判定する</button></div>
+<div class="price-check-result" data-price-check-result aria-live="polite"></div>
+</div>
+`;
+}
+
 for (const c of byCode.values()) {
   c.furima = latest(c.hist.furima);
   c.claboNow = latest(c.hist.clabo);
@@ -669,6 +717,13 @@ th{background:#fdf2f8;font-size:12px;color:#78716c}
 .btn.ghost{background:#fff;color:#be185d;border:1px solid #ec4899}
 .btn.mylist-on{background:#be185d;color:#fff}
 .big-price{font-size:30px;font-weight:800;line-height:1.2}
+.price-check-form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.price-check-form input{width:160px;max-width:52vw;padding:9px 12px;font-size:16px;border:1px solid #ecd3de;border-radius:10px;background:#fff}
+.price-check-result{margin-top:14px}
+.price-check-result:empty{display:none}
+.price-check-verdict{font-size:16px;font-weight:700;margin:0 0 8px}
+.pc-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-top:7px;font-size:13px;color:#57534e}
+.pc-row b{color:#26221c;text-align:right}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 footer{background:#fff;border-top:1px solid #f5e0e8;padding:20px 16px 84px;font-size:12px;color:#78716c}
 footer .inner{max-width:1080px;margin:0 auto}
@@ -718,6 +773,87 @@ const APP_JS = `
     btn.addEventListener('click', function(){
       window.ShadobaMylist.toggle(btn.getAttribute('data-mylist'));
       paint(btn);
+    });
+  });
+})();
+// 価格判定（カードページ）: 入力価格を生成時に埋め込んだ記録
+// （販売価格・過去30日平均・記録上の最安・買取目安・フリマ中央値）
+// と比べ、実データがある項目だけで判定を表示する。
+(function(){
+  function yen(n){ return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+  function signedYen(n){ return (n > 0 ? '+' : n < 0 ? '−' : '±') + yen(Math.abs(n)); }
+  function pct(input, ref){ return (input - ref) / ref * 100; }
+  function signedPct(p){ return (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p).toFixed(1) + '%'; }
+  function dateOf(s){ return /^\\d{4}-\\d{2}-\\d{2}$/.test(s || '') ? s : ''; }
+  function row(label, input, ref){
+    return '<div class="pc-row"><span>' + label + ' ' + yen(ref) + '</span><b>' +
+      signedPct(pct(input, ref)) + '（' + signedYen(input - ref) + '）</b></div>';
+  }
+  document.querySelectorAll('[data-price-check]').forEach(function(box){
+    var input = box.querySelector('[data-price-check-input]');
+    var btn = box.querySelector('[data-price-check-btn]');
+    var out = box.querySelector('[data-price-check-result]');
+    if (!input || !btn || !out) return;
+    var num = function(name){
+      var v = parseFloat(box.getAttribute(name));
+      return isFinite(v) && v > 0 ? v : null;
+    };
+    var sell = num('data-sell'), buy = num('data-buy'),
+        furima = num('data-furima'), avg30 = num('data-avg30'),
+        sellMin = num('data-sell-min');
+    function judge(){
+      var price = Math.floor(Number(String(input.value).replace(/[,，\\s]/g, '')));
+      if (!isFinite(price) || price < 1) {
+        out.innerHTML = '<p class="muted small" style="margin:0">1円以上の価格を入力してください。</p>';
+        return;
+      }
+      var rows = [], verdict, cls, note = '';
+      var primary = sell != null ? sell : furima;
+      if (primary != null) {
+        var p = pct(price, primary);
+        if (p <= -20) { verdict = 'かなり割安'; cls = 'buy'; }
+        else if (p <= -5) { verdict = '割安'; cls = 'buy'; }
+        else if (p < 5) { verdict = '相場並み'; cls = 'fair'; }
+        else if (p <= 20) { verdict = 'やや割高'; cls = 'wait'; }
+        else { verdict = '割高'; cls = 'high'; }
+        var srcLabel = sell != null
+          ? '販売価格（カードラボ、' + dateOf(box.getAttribute('data-sell-date')) + '記録）'
+          : 'フリマ相場の中央値（' + dateOf(box.getAttribute('data-furima-date')) + '記録）';
+        note = '入力価格 ' + yen(price) + ' は' + srcLabel + ' ' + yen(primary) +
+          ' より ' + signedPct(p) + ' です。';
+        if (sell != null && box.getAttribute('data-sell-stock') !== '1') {
+          note += '現在は在庫がないため、直近に在庫があった時点の価格との比較です。';
+        }
+      } else if (buy != null && price <= buy) {
+        verdict = '割安'; cls = 'buy';
+        note = '入力価格 ' + yen(price) + ' は買取目安（PRICE BASE、' +
+          dateOf(box.getAttribute('data-buy-date')) + '記録） ' + yen(buy) + ' 以下です。';
+      } else {
+        verdict = '判定保留'; cls = '';
+        note = '販売価格の記録が無く、買取目安だけでは割高とは判定できません。買取目安との距離だけを表示します。';
+      }
+      if (sell != null) rows.push(row('販売価格（カードラボ）', price, sell));
+      if (avg30 != null) {
+        var days = box.getAttribute('data-avg30-days');
+        rows.push(row('過去30日平均（販売価格・記録' + days + '日分）', price, avg30));
+      }
+      if (sellMin != null) rows.push(row('記録上の最安（販売価格）', price, sellMin));
+      if (furima != null && sell != null) {
+        rows.push(row('フリマ相場の中央値（出品' +
+          box.getAttribute('data-furima-count') + '件）', price, furima));
+      }
+      if (buy != null) {
+        rows.push(row('買取目安（PRICE BASE）', price, buy) +
+          (price < buy
+            ? '<p class="muted small" style="margin:4px 0 0">買取目安を下回っています。</p>' : ''));
+      }
+      out.innerHTML = '<p class="price-check-verdict"><span class="badge ' + cls +
+        '" style="font-size:15px;padding:3px 14px">' + verdict + '</span></p>' +
+        '<p class="small" style="margin:0">' + note + '</p>' + rows.join('');
+    }
+    btn.addEventListener('click', judge);
+    input.addEventListener('keydown', function(e){
+      if (e.key === 'Enter') { e.preventDefault(); judge(); }
     });
   });
 })();
@@ -1425,7 +1561,7 @@ ${j.key === "none" ? "" : `<div style="margin:8px 0">${judgeBadge(j, ' style="fo
 </div>
 <p class="muted small" style="margin-top:10px">フリマ相場はYahoo!フリマに出品中の価格（検索1ページ目、最大100件）の統計です。販売価格はカードラボのオンラインショップ表示価格で、在庫がない場合は直近に在庫があった時点の価格とその記録日を表示しています。買取目安はPRICE BASEの買取目安表の価格です。出典ごとに性質が異なるため単純比較はできません。</p>
 <p style="margin-top:14px"><button class="btn ghost" type="button" data-mylist="${esc(c.code)}">☆ ポートフォリオに追加</button></p>
-${marketCommentary(c)}<h2>価格推移</h2>
+${priceCheckHtml(c)}${marketCommentary(c)}<h2>価格推移</h2>
 <div class="panel">${priceChart([
 { label: "販売価格（カードラボ）", color: "#059669", hist: c.hist.clabo },
 { label: "買取目安（PRICE BASE）", color: "#2563eb", hist: c.hist.pricebase },
