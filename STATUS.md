@@ -261,3 +261,6 @@
 - 本番 /ads.txt が500（生成器が ads.txt を出力していなかった）。ラブカ・ホロカのみ生成器出力ありで200、他観測所は全て同じ欠陥だった。
 - 修正：scripts/generate_site.mjs の robots.txt 出力直後に ads.txt 出力を追加（google.com, pub-9549524315892885, DIRECT, f08c47fec0942fa0）。
 - 公開完了条件に ads.txt 200確認を含める（再発防止）。
+
+## 2026-12-11 品質チェック対応
+- 存在しないURLが500になる問題（全サイト共通）を発見。生成器にルート .htaccess（ErrorDocument 404 /404.html）出力を追加。
