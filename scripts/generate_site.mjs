@@ -1010,7 +1010,7 @@ function thumbHtml(item, cls = "thumb") {
     ? ` style="width:${s[0]}px;height:${s[1]}px;display:inline-flex;align-items:center;justify-content:center"`
     : "";
   if (item.image_url) {
-    return `<img class="${cls}" src="${esc(item.image_url)}" alt="${esc(item.name)}" loading="lazy"${sizeAttr}>`;
+    return `<img class="${cls}" src="${esc(item.image_url)}" alt="${esc([item.name, item.card_code || item.code, item.rarity, item.parallel ? "パラレル" : "", item.variant].filter(Boolean).join(" ") + " カード画像")}" loading="lazy"${sizeAttr}>`;
   }
   return `<span class="${cls} ph"${phStyle}>画像なし</span>`;
 }
@@ -1259,6 +1259,7 @@ const clientData = {
   cards: pubs.map((c) => ({
     code: c.code, name: c.name, rarity: c.rarity || "—",
     cardCode: c.card_code,
+    parallel: c.parallel ? 1 : 0, variant: c.variant || "",
     img: c.image_url ?? null,
     series: c.series_name, seriesKey: c.series,
     furima: c.furima?.price ?? null,
@@ -1365,7 +1366,7 @@ page("all-card/index.html", "/all-card/", "カード一覧",
     return '<svg class="spark" width="200" height="40" viewBox="0 0 200 40"><polyline points="'+pts+'" fill="none" stroke="#ec4899" stroke-width="2"/></svg>';
   }
   function thumb(c){
-    return c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="" loading="lazy">'
+    return c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+String((c.name||'')+' '+(c.cardCode||c.code||'')+' '+(c.rarity||'')+(c.parallel?' パラレル':'')+(c.variant?' '+c.variant:'')+' カード画像').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" loading="lazy">'
                  : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>';
   }
   function buyOf(c){ return c.buyPb; }
@@ -1484,7 +1485,7 @@ var arrow = p>0.05?'▲':p<-0.05?'▼':'―';
 return '<span class="chg '+cls+'">'+arrow+(p>0?'+':'')+p.toFixed(1)+'%</span>';
 }
 function thumb(x){
-return x.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+x.img+'" alt="" loading="lazy">'
+return x.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+x.img+'" alt="'+String((x.name||'')+' '+(x.cardCode||x.code||'')+' '+(x.rarity||'')+(x.parallel?' パラレル':'')+(x.variant?' '+x.variant:'')+' カード画像').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" loading="lazy">'
              : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>';
 }
 function render(){
@@ -1857,6 +1858,9 @@ if (fs.existsSync(CARD_IMG_SRC)) {
       const b64 = fs.readFileSync(path.join(CARD_IMG_SRC, fn), "utf8");
       fs.writeFileSync(path.join(dst, fn.slice(0, -4)),
         Buffer.from(b64.replace(/\s+/g, ""), "base64"));
+    } else if (/\.(jpg|webp|png)$/.test(fn)) {
+      // selfhost_all の WebP 生ファイル (2026-12-13)
+      fs.copyFileSync(path.join(CARD_IMG_SRC, fn), path.join(dst, fn));
     }
   }
   // カード/BOX画像のブラウザキャッシュ再検証（2026-12-09）:
